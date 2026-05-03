@@ -329,14 +329,11 @@ export class DeviceMessageHandler {
       case DeviceCommand.stopLivestream:
         if (client.schemaVersion >= 2) {
           if (!station.isLiveStreaming(device)) {
-            throw new LivestreamNotRunningError(
-              `Livestream for device ${serialNumber} could not be stopped, because it is not running`,
-            );
+            client.receiveLivestream[serialNumber] = false;
+            return client.schemaVersion >= 13 ? { async: true } : {};
           }
           if (client.receiveLivestream[serialNumber] !== true) {
-            throw new LivestreamNotRunningError(
-              `This client has not requested the start of the live stream for the device ${serialNumber} and therefore cannot request its termination`,
-            );
+            return client.schemaVersion >= 13 ? { async: true } : {};
           }
           if (
             DeviceMessageHandler.streamingDevices[station.getSerial()] !==

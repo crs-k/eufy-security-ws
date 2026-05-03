@@ -17,7 +17,6 @@ const { DeviceCommand } = await import("../command.js");
 const { DeviceEvent } = await import("../event.js");
 const {
   LivestreamAlreadyRunningError,
-  LivestreamNotRunningError,
   DownloadAlreadyRunningError,
   DownloadNotRunningError,
   DownloadOnlyOneAtATimeError,
@@ -572,23 +571,35 @@ describe("DeviceMessageHandler", () => {
       ).rejects.toThrow(UnknownCommandError);
     });
 
-    it("throws LivestreamNotRunningError when not streaming", async () => {
+    it("treats stopLivestream as idempotent when not streaming", async () => {
       mockClient = createMockClient(13);
       mockStation.isLiveStreaming.mockReturnValue(false);
+      mockClient.receiveLivestream["DEVICE001"] = true;
 
-      await expect(
-        DeviceMessageHandler.handle(message, mockDriver, mockClient),
-      ).rejects.toThrow(LivestreamNotRunningError);
+      const result = await DeviceMessageHandler.handle(
+        message,
+        mockDriver,
+        mockClient,
+      );
+
+      expect(result).toEqual({ async: true });
+      expect(mockStation.stopLivestream).not.toHaveBeenCalled();
+      expect(mockClient.receiveLivestream["DEVICE001"]).toBe(false);
     });
 
-    it("throws LivestreamNotRunningError when client did not start stream", async () => {
+    it("treats stopLivestream as idempotent when client did not start stream", async () => {
       mockClient = createMockClient(13);
       mockStation.isLiveStreaming.mockReturnValue(true);
       mockClient.receiveLivestream["DEVICE001"] = false;
 
-      await expect(
-        DeviceMessageHandler.handle(message, mockDriver, mockClient),
-      ).rejects.toThrow(LivestreamNotRunningError);
+      const result = await DeviceMessageHandler.handle(
+        message,
+        mockDriver,
+        mockClient,
+      );
+
+      expect(result).toEqual({ async: true });
+      expect(mockStation.stopLivestream).not.toHaveBeenCalled();
     });
 
     it("stops station livestream when last client disconnects", async () => {
